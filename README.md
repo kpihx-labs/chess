@@ -1,5 +1,8 @@
 # chess
 
+> **Status: Prototype — not installed on this PC.**
+> The v1.0.0 build is retained here only as a research prototype; `~/.cargo/bin/chess` was uninstalled (trash-safe) and no config/data directories exist. The terminal UI and AI integration require a redesign before any reinstall or next release. See [TODO.md](TODO.md) for the required work: fix terminal flickering (`scintillement`) via double-buffering / differential rendering, replace the disastrous piece and board rendering with high-craft Unicode/ASCII/pixel art, add always-accessible inline help & controls around the board, and revisit the AI engine architecture and play feel.
+
 `chess` is a responsive terminal chess client with complete rules, local 1v1, real clocks, and a strong native Rust engine. It aims for the clarity of a modern online chess board without accounts, browsers, services, or configuration overhead.
 
 ## Engine
@@ -8,7 +11,7 @@ The client uses Vendetta Chess Engine 1.1.2, a Rust bitboard engine with legal m
 
 Requested Elo spans 600–2600. Lower tiers combine Vendetta's internal Elo-to-skill mapping with MultiPV deliberate suboptimal selection; higher tiers play the principal move. The number is a target strength profile, not a certified tournament rating for this client build.
 
-## Features
+## Features (prototype capabilities, subject to redesign)
 
 - Human vs engine and local human vs human.
 - White, black, or random side selection.
@@ -19,19 +22,20 @@ Requested Elo spans 600–2600. Lower tiers combine Vendetta's internal Elo-to-s
 - Move history, full-turn undo against the engine, and single-ply undo in local play.
 - Frozen result board for checkmate, draws, and timeouts.
 
-## Install
+## Install (deferred — prototype only)
 
 ```bash
 make install
 ```
 
-## Play
+**Not performed on this PC:** this project is at prototype stage and the binary is intentionally uninstalled. Run `make install` only after the redesign in [TODO.md](TODO.md) is complete.
+
+## Play (for local prototype development only)
 
 ```bash
-chess
-chess --elo 2200 --side black --time 15+10
-chess --side random --elo 900 --time 5+3
-chess --vs human --time 10+0
+cargo run --locked -- --elo 2200 --side black --time 15+10
+cargo run --locked -- --side random --elo 900 --time 5+3
+cargo run --locked -- --vs human --time 10+0
 ```
 
 | Action | Keyboard / mouse |

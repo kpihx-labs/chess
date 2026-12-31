@@ -792,8 +792,10 @@ async function poll() {
   try {
     if (!config) {
       config = await (await request("/api/config")).json();
-      for (const [role, value] of Object.entries(config.theme))
+      for (const [role, value] of Object.entries(config.theme)) {
+        if (role === "accent" && value.toLowerCase() === "#d4a15e") continue;
         document.documentElement.style.setProperty("--" + role, value);
+      }
     }
     if (!busy) await loadState();
   } catch (error) {

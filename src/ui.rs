@@ -497,19 +497,7 @@ impl App {
                 };
                 frame.render_widget(Block::default().style(square_style), rect);
                 let piece = state.squares[square as usize];
-                let white = piece.is_some_and(|p| p.is_ascii_uppercase());
-                let (r, g, b) = if let Color::Rgb(r, g, b) = background {
-                    (r, g, b)
-                } else {
-                    (0, 0, 0)
-                };
-                let light_background =
-                    u32::from(r) * 299 + u32::from(g) * 587 + u32::from(b) * 114 > 144_000;
-                let fg = if white && !light_background {
-                    Color::Rgb(255, 247, 224)
-                } else {
-                    Color::Rgb(31, 24, 21)
-                };
+                let high_ink = square_ink(background);
                 let glyph = piece
                     .map(|piece| {
                         if self.game.config.ascii {
@@ -522,7 +510,7 @@ impl App {
                 let row = rect.y + cell_h / 2;
                 let highlight = square == self.cursor && self.review.is_none();
                 let reverse = highlight ^ reversed_square;
-                let mut style = Style::new().fg(fg).bg(background).bold();
+                let mut style = Style::new().fg(high_ink).bg(background).bold();
                 if reverse {
                     style = style.reversed();
                 } else {
@@ -554,9 +542,19 @@ impl App {
                         );
                     }
                 } else {
+                    let with_letter = piece.is_some() && !self.game.config.ascii && cell_w >= 3;
+                    let label = if with_letter {
+                        format!(
+                            "{mark}{glyph}{}",
+                            piece.unwrap_or_default().to_ascii_uppercase()
+                        )
+                    } else {
+                        format!("{mark}{glyph}")
+                    };
+                    let label_width = if with_letter { 3 } else { 2 };
                     frame.render_widget(
-                        Paragraph::new(format!("{mark}{glyph}")).style(style),
-                        Rect::new(rect.x + (cell_w - 2) / 2, row, 2, 1),
+                        Paragraph::new(label).style(style),
+                        Rect::new(rect.x + (cell_w - label_width) / 2, row, label_width, 1),
                     );
                 }
                 if x == 0 {
@@ -747,52 +745,75 @@ fn card(title: &str, border: Color) -> Block<'_> {
         .border_style(Style::new().fg(border))
 }
 
+fn square_ink(background: Color) -> Color {
+    let Color::Rgb(red, green, blue) = background else {
+        return TEXT;
+    };
+    // Relative luminance determines which ink meets the higher contrast ratio.
+    let linear = |channel: u8| {
+        let value = f64::from(channel) / 255.0;
+        if value <= 0.04045 {
+            value / 12.92
+        } else {
+            ((value + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    let luminance = 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue);
+    if luminance > 0.179 {
+        Color::Black
+    } else {
+        Color::White
+    }
+}
+
 fn draw_piece(frame: &mut Frame, rect: Rect, piece: char, background: Color) {
-    // Five columns and six pixel rows, packed into three character rows.
+    // Five columns and six pixel rows. Half-blocks preserve the proportions
+    // in a terminal whose character cells are roughly twice as tall as wide.
     let shape: [u8; 6] = match piece.to_ascii_lowercase() {
-        'p' => [0, 0b00100, 0b01110, 0b00100, 0b01110, 0b11111],
-        'n' => [0, 0b01100, 0b11110, 0b10111, 0b00110, 0b11111],
-        'b' => [0, 0b00100, 0b01010, 0b01110, 0b00100, 0b11111],
-        'r' => [0, 0b10101, 0b11111, 0b01110, 0b01110, 0b11111],
-        'q' => [0, 0b10101, 0b01010, 0b11111, 0b01110, 0b11111],
-        _ => [0, 0b00100, 0b01110, 0b10101, 0b01110, 0b11111],
+        'p' => [0b00000, 0b00100, 0b01110, 0b00100, 0b01110, 0b11111],
+        'n' => [0b01000, 0b11100, 0b11010, 0b00011, 0b00111, 0b11111],
+        'b' => [0b00100, 0b01100, 0b01010, 0b01110, 0b00100, 0b11111],
+        'r' => [0b10101, 0b11111, 0b01110, 0b01110, 0b01110, 0b01110],
+        'q' => [0b10101, 0b11111, 0b01110, 0b00100, 0b01110, 0b11111],
+        _ => [0b00100, 0b01110, 0b00100, 0b11111, 0b01110, 0b11111],
     };
     let white = piece.is_ascii_uppercase();
-    let outline = if white {
-        Color::Rgb(150, 117, 86)
-    } else {
-        Color::Rgb(30, 23, 21)
+    let light_ink = square_ink(background) == Color::White;
+    let (outline, fill) = match (white, light_ink) {
+        (true, true) => (Color::Rgb(255, 224, 169), Color::Rgb(255, 249, 226)),
+        (true, false) => (Color::Rgb(97, 52, 18), Color::Rgb(166, 100, 34)),
+        (false, _) => (Color::Rgb(163, 195, 220), Color::Rgb(25, 38, 55)),
     };
-    let fill = if white {
-        Color::Rgb(255, 242, 207)
-    } else {
-        Color::Rgb(79, 63, 54)
-    };
-    let painted = |x: i32, y: i32| {
-        (0..5).contains(&x) && (0..6).contains(&y) && shape[y as usize] & (1 << (4 - x)) != 0
-    };
-    let ink = |x: i32, y: i32| {
-        if !painted(x, y) {
-            return background;
-        }
-        if painted(x - 1, y) && painted(x + 1, y) && y != 5 {
+    let width = (rect.width - 2).min(9);
+    let rows = (rect.height - 1).clamp(3, 4);
+    let ink = |column: u16, pixel_row: u16| {
+        let x = (column * 2 + 1) * 5 / (width * 2);
+        let y = pixel_row * 6 / (rows * 2);
+        let mask = 1 << (4 - x);
+        let bits = shape[usize::from(y)];
+        if bits & mask == 0 {
+            background
+        } else if (bits & (mask << 1) != 0 && bits & (mask >> 1) != 0)
+            || (y == 5 && (1..=3).contains(&x))
+        {
             fill
         } else {
             outline
         }
     };
-    let left = rect.x + (rect.width - 5) / 2;
-    let top = rect.y + (rect.height - 3) / 2;
+    let left = rect.x + (rect.width - width) / 2;
+    let top = rect.y + (rect.height - rows) / 2;
     let buffer = frame.buffer_mut();
-    for row in 0..3 {
-        for column in 0..5 {
+    for row in 0..rows {
+        for column in 0..width {
             let upper = ink(column, row * 2);
             let lower = ink(column, row * 2 + 1);
-            if upper == background && lower == background {
-                continue;
+            if upper != background || lower != background {
+                buffer[(left + column, top + row)]
+                    .set_char('▀')
+                    .set_fg(upper)
+                    .set_bg(lower);
             }
-            let cell = &mut buffer[(left + column as u16, top + row as u16)];
-            cell.set_char('▀').set_fg(upper).set_bg(lower);
         }
     }
 }

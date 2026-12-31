@@ -14,7 +14,7 @@ from PIL import Image, ImageDraw, ImageFont
 import pyte
 
 
-PROOFS = Path("work/proofs")
+PROOFS = Path(os.environ.get("PROOF_DIR", "work/proofs"))
 FONT_ROOT = Path("/usr/share/fonts/truetype")
 MONO = FONT_ROOT / "dejavu/DejaVuSansMono.ttf"
 SYMBOLS = FONT_ROOT / "noto/NotoSansSymbols2-Regular.ttf"
@@ -115,6 +115,17 @@ class Terminal:
 
 def main():
     PROOFS.mkdir(parents=True, exist_ok=True)
+    for name, columns, rows in (("wide", 152, 49), ("medium", 111, 34), ("compact", 43, 21), ("minimum", 24, 16)):
+        terminal = Terminal(columns, rows, ["--vs", "human"])
+        try:
+            assert_synchronized(terminal.read())
+            terminal.expect("White to move" if columns >= 43 else "White")
+            terminal.capture(f"pieces-{name}")
+            assert terminal.read(0.25) == b"", f"{name}: idle output"
+            terminal.finish()
+        finally:
+            terminal.close()
+
     terminal = Terminal(111, 34, ["--vs", "human", "--time", "5+3"])
     try:
         stream = terminal.read()

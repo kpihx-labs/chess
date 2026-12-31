@@ -1,3 +1,4 @@
+import {showPiDialog} from "./pi-shell.js";
 import { section, select, slider, toggle, transfer } from "./settings.js";
 import { themeControl } from "./theme.js";
 import { configureControls } from "./controls.js";
@@ -676,7 +677,7 @@ async function fillNotation() {
 }
 $("notation").onclick = () => {
   if (!state) return;
-  $("exchange").showModal();
+  void showPiDialog($("exchange"), "shape:knight");
   showError("");
   fillNotation().catch((error) => showError(error.message));
 };
@@ -805,7 +806,7 @@ $("game-settings").onclick = () => {
   setup = structuredClone(state.settings);
   palette = shell.get();
   showSetup();
-  $("setup").showModal();
+  void showPiDialog($("setup"), "shape:king");
   showError("");
 };
 $("setup-form").onsubmit = async event => {

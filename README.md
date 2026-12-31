@@ -9,7 +9,7 @@ make tui TUI_ARGS="--vs human --time 5+3"
 make web WEB_ARGS="--elo 2200 --time 10+2"
 ```
 
-Open the URL printed by `make web`. The launcher binds to a free port by default. Set `PORT` to prefer a stable browser origin. The server listens on loopback and hosts one in-memory game, which the browser tabs for that server share. Export a PGN to keep the game. The terminal runs its own local session and uses larger pixel pieces when the viewport fits them. The application serves its own web assets and works offline.
+Open the URL printed by `make web`. The launcher binds to a free port by default. Set `PORT` to prefer a stable browser origin. The server listens on loopback and hosts one in-memory game, which the browser tabs for that server share. Export a PGN to keep the game. The terminal runs its own local session and uses centered Unicode chess pieces. The application serves its own web assets and works offline.
 
 | Action | Terminal | Browser |
 |---|---|---|

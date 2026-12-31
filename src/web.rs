@@ -124,6 +124,41 @@ fn respond(game: &mut Game, mut request: Request, port: u16) {
                 "text/javascript; charset=utf-8",
                 include_bytes!("../web/theme.js"),
             ),
+            (&Method::Get, "/tokens.css") => asset(
+                "text/css; charset=utf-8",
+                include_bytes!("../web/tokens.css"),
+            ),
+            (&Method::Get, "/primitives.css") => asset(
+                "text/css; charset=utf-8",
+                include_bytes!("../web/primitives.css"),
+            ),
+            (&Method::Get, "/pi-shell.css") => asset(
+                "text/css; charset=utf-8",
+                include_bytes!("../web/pi-shell.css"),
+            ),
+            (&Method::Get, "/pi-field.js") => asset(
+                "text/javascript; charset=utf-8",
+                include_bytes!("../web/pi-field.js"),
+            ),
+            (&Method::Get, "/pi-theme.js") => asset(
+                "text/javascript; charset=utf-8",
+                include_bytes!("../web/pi-theme.js"),
+            ),
+            (&Method::Get, "/pi-shell.js") => asset(
+                "text/javascript; charset=utf-8",
+                include_bytes!("../web/pi-shell.js"),
+            ),
+            (&Method::Get, "/pi-transition.js") => asset(
+                "text/javascript; charset=utf-8",
+                include_bytes!("../web/pi-transition.js"),
+            ),
+            (&Method::Get, "/knight.svg") => {
+                asset("image/svg+xml", include_bytes!("../web/knight.svg"))
+            }
+            (&Method::Get, "/king.svg") => {
+                asset("image/svg+xml", include_bytes!("../web/king.svg"))
+            }
+            (&Method::Get, "/pi.svg") => asset("image/svg+xml", include_bytes!("../web/pi.svg")),
             (&Method::Get, "/mark.svg") => {
                 asset("image/svg+xml", include_bytes!("../web/mark.svg"))
             }

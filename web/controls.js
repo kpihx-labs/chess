@@ -1,3 +1,5 @@
+import { gamepad, keyboard, section, select, title, transfer } from './settings.js';
+
 // Local keyboard, controller and touch bindings for browser commands.
 const directions = ['up', 'down', 'left', 'right'];
 const controls = /^(button:\d{1,2}|axis:\d{1,2}:[+-])$/;
@@ -53,34 +55,48 @@ export function configureControls({ defaults, dispatch, launcher, touch }) {
   dialog.className = 'controls-dialog';
   dialog.innerHTML = `<form method="dialog">
     <h2>Controls</h2>
-    <label>Bindings JSON <textarea rows="12" spellcheck="false"></textarea></label>
+    <div class="setting-fields"></div>
     <p role="status"></p>
     <button value="close">Close</button>
     <button type="button" class="reset">Defaults</button>
     <button type="button" class="apply">Apply</button>
+    <div class="transfer-area"></div>
   </form>`;
   document.body.append(dialog);
-  const editor = dialog.querySelector('textarea');
+  const fields = dialog.querySelector('.setting-fields');
   const status = dialog.querySelector('[role=status]');
+  const report = message => { status.textContent = message; };
+  let draft;
+  function show(next) {
+    draft = structuredClone(next);
+    fields.replaceChildren();
+    keyboard(section(fields, 'Keyboard', true), draft.keyboard, report);
+    gamepad(section(fields, 'Gamepad'), draft.gamepad);
+    const pad = section(fields, 'Touch');
+    const choices = [['', 'Unassigned'], ...actions.map(action => [action, title(action)])];
+    for (const direction of directions) {
+      select(pad, title(direction), choices, draft.touch.pad[direction] ?? '',
+        value => { draft.touch.pad[direction] = value || null; });
+    }
+    report('');
+  }
   launcher.onclick = () => {
-    editor.value = JSON.stringify(profile, null, 2);
-    status.textContent = '';
+    show(profile);
     dialog.showModal();
   };
-  dialog.querySelector('.reset').onclick = () => {
-    editor.value = JSON.stringify(fallback, null, 2);
-  };
+  dialog.querySelector('.reset').onclick = () => show(fallback);
   dialog.querySelector('.apply').onclick = () => {
     try {
-      const next = validate(JSON.parse(editor.value));
+      const next = validate(draft);
       localStorage.setItem(storageKey, JSON.stringify(next));
       profile = next;
       renderTouch();
       dialog.close();
-    } catch (error) {
-      status.textContent = error.message;
-    }
+    } catch (error) { report(error.message); }
   };
+  transfer(dialog.querySelector('.transfer-area'), candidate => {
+    if (dialog.open) show(validate(candidate));
+  }, () => validate(draft), 'game-controls.json', report);
 
   function renderTouch() {
     for (const button of touch.querySelectorAll('button')) {

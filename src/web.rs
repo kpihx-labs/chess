@@ -1,3 +1,4 @@
+use crate::config::SessionSettings;
 use crate::game::{Game, MoveInput};
 use serde::Deserialize;
 use signal_hook::consts::{SIGHUP, SIGINT, SIGTERM};
@@ -27,6 +28,7 @@ enum Action {
     Move { movement: MoveInput },
     Undo,
     Restart,
+    Configure { settings: SessionSettings },
     Claim { movement: Option<MoveInput> },
     Analyze { ply: Option<usize> },
     Premove { movement: Option<MoveInput> },
@@ -114,6 +116,14 @@ fn respond(game: &mut Game, mut request: Request, port: u16) {
                 "text/javascript; charset=utf-8",
                 include_bytes!("../web/controls.js"),
             ),
+            (&Method::Get, "/settings.js") => asset(
+                "text/javascript; charset=utf-8",
+                include_bytes!("../web/settings.js"),
+            ),
+            (&Method::Get, "/theme.js") => asset(
+                "text/javascript; charset=utf-8",
+                include_bytes!("../web/theme.js"),
+            ),
             (&Method::Get, "/mark.svg") => {
                 asset("image/svg+xml", include_bytes!("../web/mark.svg"))
             }
@@ -196,6 +206,7 @@ fn mutate(game: &mut Game, request: &mut Request) -> (u16, &'static str, Vec<u8>
             Ok(())
         }
         Action::Restart => game.restart(),
+        Action::Configure { settings } => game.configure_session(settings),
         Action::Claim { movement } => game.claim(movement),
         Action::Analyze { ply } => game.analyze(ply),
         Action::Premove { movement } => game.queue_premove(movement),

@@ -69,7 +69,7 @@ button {
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
   background: none;
-  border-radius: 6px;
+  border-radius: 4px;
   min-height: 40px;
 }
 button:disabled {
@@ -195,7 +195,7 @@ h1 {
   width: 37px;
   height: 37px;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: 4px;
   background: var(--surface);
   display: grid;
   place-items: center;
@@ -226,7 +226,7 @@ h1 {
   margin-left: auto;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: 4px;
   color: var(--muted);
   padding: 5px 13px;
   font:
@@ -267,7 +267,7 @@ h1 {
   position: relative;
   background: var(--dark);
   isolation: isolate;
-  border-radius: 6px;
+  border-radius: 4px;
   overflow: hidden;
   box-shadow: 0 10px 24px #100b082c;
 }
@@ -405,7 +405,7 @@ h1 {
   gap: 7px 10px;
   background: var(--raised);
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: 4px;
 }
 .analysis-card > div {
   display: grid;
@@ -652,7 +652,24 @@ textarea {
   border: 1px solid var(--amber); border-radius: 8px;
 }
 .controls-dialog label {display: block; margin-block: 10px}
-.controls-dialog textarea {
-  display: block; width: 100%; max-height: 48dvh; margin-block: 6px;
-  color: inherit; background: inherit; font: 14px/1.5 ui-monospace, monospace;
-}
+
+:root { --settings-accent: var(--amber); --settings-surface: var(--raised); --settings-line: var(--border); }
+.setting-fields { display: grid; gap: .55rem; margin-block: .6rem; }
+.setting-field, .binding-line { display: flex; align-items: center; justify-content: space-between; gap: .45rem; }
+.binding-line > :first-child { flex: 1; }
+.setting-field select, .setting-field input:not([type=checkbox]) { max-width: 62%; }
+.setting-field input[type=checkbox] { width: 1.15rem; height: 1.15rem; accent-color: var(--settings-accent); }
+.setting-field input[type=range] { accent-color: var(--settings-accent); }
+.setting-fields select { font: inherit; color: inherit; background: var(--settings-surface); border: 1px solid var(--settings-line); border-radius: 4px; padding: .45rem; }
+.setting-fields details, .controls-dialog details { border: 1px solid var(--settings-line); border-radius: 8px; padding: .55rem .7rem; }
+.setting-fields summary, .controls-dialog summary { cursor: pointer; font-weight: 650; }
+.settings-transfer { display: flex; gap: .45rem; flex-wrap: wrap; margin-top: .8rem; }
+.settings-transfer button, button.settings-transfer-button { font-size: .78rem; min-height: 34px; padding: .25rem .55rem; }
+[data-capturing] { outline: 2px solid var(--settings-accent); outline-offset: 2px; }
+.setting-fields output { text-align: end; font-size: .8rem; }
+.controls-dialog .setting-field { display: flex; margin: 0; }
+.controls-dialog form > .setting-fields { margin-block: 1rem; }
+
+#setup-form { grid-template-columns: minmax(0, 1fr); align-items: start; }
+#setup-form > button { justify-self: start; }
+#setup-form [type="range"] { min-width: 5rem; }

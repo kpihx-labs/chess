@@ -1,5 +1,5 @@
 use crate::{
-    config::{Config, Opponent, Rules, Side, Variant},
+    config::{Config, Opponent, Rules, SessionSettings, Side, Variant},
     notation::{escape, read_pgn},
     search::{Analysis, SearchJob},
 };
@@ -46,6 +46,7 @@ struct Position {
 #[derive(Serialize)]
 pub struct Snapshot {
     pub revision: u64,
+    pub settings: SessionSettings,
     pub squares: Vec<Option<char>>,
     pub white: bool,
     pub human_white: Option<bool>,
@@ -265,6 +266,7 @@ fn no_mating_material(board: &Board, color: Color) -> bool {
 
 impl Game {
     pub fn new(mut config: Config) -> Result<Self, String> {
+        let launch_config = config.clone();
         if config.god_mode {
             config.opponent = Opponent::Human;
             config.timed = false;
@@ -288,7 +290,7 @@ impl Game {
         };
         let base = Duration::from_secs(config.minutes * 60);
         let mut game = Self {
-            launch_config: config.clone(),
+            launch_config,
             config,
             human,
             positions: vec![position],
@@ -527,6 +529,18 @@ impl Game {
         Ok(())
     }
 
+    pub(crate) fn session_settings(&self) -> SessionSettings {
+        SessionSettings::from(&self.launch_config)
+    }
+
+    pub(crate) fn configure_session(&mut self, settings: SessionSettings) -> Result<(), String> {
+        let config = settings.apply(self.launch_config.clone());
+        let next = Self::new(config.clone())?;
+        self.launch_config = config;
+        self.replace(next);
+        Ok(())
+    }
+
     fn replace(&mut self, mut other: Self) {
         other.launch_config = self.launch_config.clone();
         other.revision = self.revision + 1;
@@ -701,6 +715,7 @@ impl Game {
         };
         Snapshot {
             revision: self.revision,
+            settings: self.session_settings(),
             squares: Square::ALL
                 .into_iter()
                 .map(|square| display_piece(board, square))

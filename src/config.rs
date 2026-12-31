@@ -117,6 +117,57 @@ impl Default for Config {
     }
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SessionSettings {
+    pub god_mode: bool,
+    pub opponent: Opponent,
+    pub side: Side,
+    pub elo: u16,
+    pub minutes: u64,
+    pub increment: u64,
+    pub timed: bool,
+    pub variant: Variant,
+    pub rules: Rules,
+    pub premoves: bool,
+}
+
+impl From<&Config> for SessionSettings {
+    fn from(config: &Config) -> Self {
+        Self {
+            god_mode: config.god_mode,
+            opponent: config.opponent,
+            side: config.side,
+            elo: config.elo,
+            minutes: config.minutes,
+            increment: config.increment,
+            timed: config.timed,
+            variant: config.variant,
+            rules: config.rules.clone(),
+            premoves: config.premoves,
+        }
+    }
+}
+
+impl SessionSettings {
+    pub fn apply(self, mut startup: Config) -> Config {
+        if startup.variant != self.variant {
+            startup.initial_fen = None;
+        }
+        startup.god_mode = self.god_mode;
+        startup.opponent = self.opponent;
+        startup.side = self.side;
+        startup.elo = self.elo;
+        startup.minutes = self.minutes;
+        startup.increment = self.increment;
+        startup.timed = self.timed;
+        startup.variant = self.variant;
+        startup.rules = self.rules;
+        startup.premoves = self.premoves;
+        startup
+    }
+}
+
 pub fn rgb(hex: &str) -> Option<(u8, u8, u8)> {
     let digits = hex.strip_prefix('#')?;
     if digits.len() != 6 || !digits.bytes().all(|byte| byte.is_ascii_hexdigit()) {

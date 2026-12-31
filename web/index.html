@@ -16,6 +16,7 @@
           ><img src="/mark.svg" width="30" height="30" alt="" /> Chess</a
         >
         <div class="header-actions">
+          <button id="game-settings" type="button" class="quiet">Settings</button>
           <button id="input-settings" type="button" class="quiet">Controls</button>
           <button id="notation" type="button" class="quiet">
             Import / export
@@ -203,6 +204,18 @@
         <button type="button" data-direction="right">→</button>
       </div>
     </main>
+    <dialog id="setup" aria-labelledby="setup-title">
+      <form method="dialog" class="dialog-head">
+        <h2 id="setup-title">Settings</h2>
+        <button class="icon" aria-label="Close settings">×</button>
+      </form>
+      <form id="setup-form" class="exchange-form">
+        <div id="setup-fields" class="setting-fields"></div>
+        <p id="setup-error" role="status" hidden></p>
+        <button class="primary" type="submit">Apply &amp; start game</button>
+        <div id="setup-transfer"></div>
+      </form>
+    </dialog>
     <dialog id="exchange">
       <form method="dialog" class="dialog-head">
         <h2>Import / export</h2>

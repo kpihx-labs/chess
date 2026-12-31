@@ -1,3 +1,5 @@
+import { section, select, slider, toggle, transfer } from "./settings.js";
+import { themeControl } from "./theme.js";
 import { configureControls } from "./controls.js";
 
 const $ = (id) => document.getElementById(id);
@@ -129,7 +131,7 @@ function humanTurn() {
   return state.human_white === null || state.human_white === state.white;
 }
 function canPremove() {
-  return config.premoves && !humanTurn() && !state.status && review === null;
+  return state.settings.premoves && !humanTurn() && !state.status && review === null;
 }
 function clock(ms) {
   const seconds = Math.ceil(ms / 1000);
@@ -175,7 +177,7 @@ async function change(action, options = {}, keepReview = false) {
     const data = await response.json();
     if (!keepReview) review = null;
     if (review === null) state = data;
-    if (["restart", "import_fen", "import_pgn"].includes(action))
+    if (["restart", "configure", "import_fen", "import_pgn"].includes(action))
       flipped = state.human_white === false;
     selected = null;
     intendedClaim = false;
@@ -192,7 +194,7 @@ async function change(action, options = {}, keepReview = false) {
 }
 
 function showError(message) {
-  const node = $($("exchange").open ? "exchange-error" : "message");
+  const node = $($("setup").open ? "setup-error" : $("exchange").open ? "exchange-error" : "message");
   node.textContent = message;
   node.hidden = !message;
 }
@@ -343,7 +345,7 @@ function player(node, white) {
     name.className = "player-name";
     const role = document.createElement("small");
     role.textContent = engine
-      ? `Engine · ${config.elo}`
+      ? `Engine · ${state.settings.elo}`
       : state.human_white === null
         ? "Local player"
         : "Human";
@@ -459,7 +461,7 @@ function render() {
     (state.human_white === null ? "Local game" : "Play the engine") +
     " · " +
     (state.chess960 ? "Chess960 · " : "") +
-    (state.timed ? config.minutes + "+" + config.increment : "Untimed");
+    (state.timed ? state.settings.minutes + "+" + state.settings.increment : "Untimed");
   const status =
     review !== null
       ? `Review · ${state.ply}/${state.history.length}`
@@ -550,7 +552,7 @@ function interact(to, from = selected) {
       const pawn = state.squares[from]?.toLowerCase() === "p";
       moves =
         pawn && (to < 8 || to >= 56)
-          ? [...config.promotions].map((promotion) => ({ from, to, promotion }))
+          ? [...state.settings.rules.promotions].map((promotion) => ({ from, to, promotion }))
           : [{ from, to, promotion: null }];
     }
     if (moves.length) {
@@ -728,35 +730,6 @@ $("previous").onclick = () => goReview(state.ply - 1);
 $("next").onclick = () => goReview(state.ply + 1);
 $("live").onclick = () => goReview(state.history.length);
 
-let light = localStorage.getItem("chess-theme") === "light";
-function applyTheme() {
-  document.documentElement.dataset.theme = light ? "light" : "dark";
-  $("theme").setAttribute(
-    "aria-label",
-    light ? "Toggle dark theme" : "Toggle light theme",
-  );
-  $("theme").title = $("theme").getAttribute("aria-label");
-  const svg = $("theme").firstElementChild;
-  svg.replaceChildren(
-    ...(light
-      ? [
-          svgNode("path", {
-            d: "M20 15.5A8.5 8.5 0 0 1 8.5 4 8.5 8.5 0 1 0 20 15.5Z",
-          }),
-        ]
-      : [
-          svgNode("circle", { cx: 12, cy: 12, r: 4 }),
-          svgNode("path", {
-            d: "M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M19 5l-2 2M7 17l-2 2",
-          }),
-        ]),
-  );
-}
-$("theme").onclick = () => {
-  light = !light;
-  localStorage.setItem("chess-theme", light ? "light" : "dark");
-  applyTheme();
-};
 function dispatchControl(action) {
   if (!state || document.querySelector("dialog[open]")) return;
   if (navigateBoard(action)) return;
@@ -786,7 +759,74 @@ document.addEventListener("keydown", (event) => {
   event.preventDefault();
   dispatchControl(action);
 });
-applyTheme();
+const shell = themeControl($("theme"));
+let setup, palette;
+function showSetup() {
+  const fields = $("setup-fields");
+  fields.replaceChildren();
+  select(fields, "Opponent", [["computer", "Computer"], ["human", "Local two-player"]],
+    setup.opponent, value => { setup.opponent = value; });
+  select(fields, "Play as", [["white", "White"], ["black", "Black"], ["random", "Random"]],
+    setup.side, value => { setup.side = value; });
+  slider(fields, "Engine strength (Elo)", setup.elo, 600, 2600, 1, value => { setup.elo = value; });
+  toggle(fields, "God Mode", setup.god_mode, value => { setup.god_mode = value; });
+  select(fields, "Variant", [["standard", "Standard"], ["chess960", "Chess960"]],
+    setup.variant.kind, kind => {
+      setup.variant = kind === "standard" ? {kind} : {kind, index: 518};
+      variantIndex.hidden = kind === "standard";
+    });
+  const variantIndex = document.createElement("div");
+  fields.append(variantIndex);
+  variantIndex.hidden = setup.variant.kind === "standard";
+  slider(variantIndex, "Chess960 position", setup.variant.index ?? 518, 0, 959, 1,
+    index => { setup.variant.index = index; });
+  select(fields, "Theme", [["system", "System"], ["dark", "Obsidienne"], ["light", "Brume"]],
+    palette, value => { palette = value; });
+  const clocks = section(fields, "Clock");
+  toggle(clocks, "Timed game", setup.timed, value => { setup.timed = value; });
+  slider(clocks, "Minutes per side", setup.minutes, 1, 180, 1, value => { setup.minutes = value; });
+  slider(clocks, "Increment (seconds)", setup.increment, 0, 60, 1, value => { setup.increment = value; });
+  const rules = section(fields, "Rules");
+  toggle(rules, "Premoves", setup.premoves, value => { setup.premoves = value; });
+  for (const [key, label] of [["castling", "Castling"], ["en_passant", "En passant"],
+    ["fifty_move", "Move-count draws"], ["repetition", "Repetition draws"],
+    ["insufficient_material", "Insufficient material"], ["auto_claim", "Claim draws automatically"]]) {
+    toggle(rules, label, setup.rules[key], value => { setup.rules[key] = value; });
+  }
+  const promotions = section(rules, "Promotion pieces");
+  for (const [piece, label] of [["q", "Queen"], ["r", "Rook"], ["b", "Bishop"], ["n", "Knight"]]) {
+    toggle(promotions, label, setup.rules.promotions.includes(piece), value => {
+      setup.rules.promotions = value ? setup.rules.promotions + piece : setup.rules.promotions.replace(piece, "");
+    });
+  }
+}
+$("game-settings").onclick = () => {
+  if (!state) return;
+  setup = structuredClone(state.settings);
+  palette = shell.get();
+  showSetup();
+  $("setup").showModal();
+  showError("");
+};
+$("setup-form").onsubmit = async event => {
+  event.preventDefault();
+  const changed = JSON.stringify(setup) !== JSON.stringify(state.settings);
+  if (!changed || await change("configure", {settings: setup})) {
+    shell.set(palette);
+    $("setup").close();
+  }
+};
+transfer($("setup-transfer"), candidate => {
+  if (!$("setup").open) return;
+  const {settings, theme} = candidate;
+  if (!settings?.rules || typeof settings.rules.promotions !== "string"
+      || !["standard", "chess960"].includes(settings.variant?.kind)
+      || !["system", "dark", "light"].includes(theme)) throw Error("Invalid chess settings.");
+  setup = settings;
+  palette = theme;
+  showSetup();
+  showError("");
+}, () => ({settings: setup, theme: palette}), "chess-settings.json", showError);
 
 async function poll() {
   try {

@@ -1,14 +1,12 @@
-.PHONY: help check install push tag push-tags release
+.DEFAULT_GOAL := web
+.PHONY: web tui check
+PORT ?= 0
 
-VERSION := $(shell cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].version')
-TAG := v$(VERSION)
+web:
+	exec cargo run --release --locked -- web --port "$(PORT)" $(WEB_ARGS)
 
-help:
-	@printf '%s\n' \
-	  'make check       Format, lint, test, release-build, and smoke-test' \
-	  'make install     Install the native chess binary through Cargo' \
-	  'make push        Push main to GitLab and GitHub' \
-	  'make release     Check, push, tag, and push the current tag'
+tui:
+	exec cargo run --release --locked -- $(TUI_ARGS)
 
 check:
 	cargo fmt --check
@@ -17,19 +15,4 @@ check:
 	cargo build --release --locked
 	cargo run --locked -- --help
 	cargo run --locked -- --version
-
-install: check
-	cargo install --path . --force --locked
-
-push:
-	git push gitlab main
-	git push github main
-
-tag:
-	git rev-parse --verify "refs/tags/$(TAG)" >/dev/null 2>&1 || git tag -a "$(TAG)" -m "Release $(TAG)"
-
-push-tags:
-	git push github "refs/tags/$(TAG)"
-	git push gitlab "refs/tags/$(TAG)"
-
-release: check push tag push-tags
+	@set -e; for file in web/*.js; do node --input-type=module --check < "$$file"; done

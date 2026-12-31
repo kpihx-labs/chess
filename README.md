@@ -5,11 +5,11 @@ Play a local game or face an engine in your terminal or browser. Both interfaces
 ## Run
 
 ```sh
-cargo run --release --locked -- --vs human --time 5+3
-cargo run --release --locked -- web --elo 2200 --time 10+2
+make tui TUI_ARGS="--vs human --time 5+3"
+make web WEB_ARGS="--elo 2200 --time 10+2"
 ```
 
-Open the URL printed by `chess web`. The server tries port 8765 and falls back to a free port. Use `--port 0` to request a free port immediately. The server listens on loopback and hosts one in-memory game, which the browser tabs for that server share. Export a PGN to keep the game. The terminal runs its own local session and uses larger pixel pieces when the viewport fits them. The application serves its own web assets and works offline.
+Open the URL printed by `make web`. The launcher binds to a free port by default. Set `PORT` to prefer a stable browser origin. The server listens on loopback and hosts one in-memory game, which the browser tabs for that server share. Export a PGN to keep the game. The terminal runs its own local session and uses larger pixel pieces when the viewport fits them. The application serves its own web assets and works offline.
 
 | Action | Terminal | Browser |
 |---|---|---|

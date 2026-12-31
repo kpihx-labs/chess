@@ -7,7 +7,7 @@
     <title>Chess</title>
     <link rel="icon" href="/mark.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="/chess.css" />
-    <script defer src="/chess.js"></script>
+    <script type="module" src="/chess.js"></script>
   </head>
   <body>
     <header class="masthead">
@@ -16,6 +16,7 @@
           ><img src="/mark.svg" width="30" height="30" alt="" /> Chess</a
         >
         <div class="header-actions">
+          <button id="input-settings" type="button" class="quiet">Controls</button>
           <button id="notation" type="button" class="quiet">
             Import / export
           </button>
@@ -195,6 +196,12 @@
         </aside>
       </div>
       <p id="message" role="alert" hidden></p>
+      <div id="touch-controls" class="touch-controls" role="group" aria-label="Touch controls">
+        <button type="button" data-direction="up">↑</button>
+        <button type="button" data-direction="left">←</button>
+        <button type="button" data-direction="down">↓</button>
+        <button type="button" data-direction="right">→</button>
+      </div>
     </main>
     <dialog id="exchange">
       <form method="dialog" class="dialog-head">

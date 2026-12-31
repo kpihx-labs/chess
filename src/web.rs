@@ -1,6 +1,15 @@
 use crate::game::{Game, MoveInput};
 use serde::Deserialize;
-use std::{io::Read, time::Duration};
+use signal_hook::consts::{SIGHUP, SIGINT, SIGTERM};
+use std::{
+    io::{ErrorKind, Read},
+    net::TcpListener,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
+    time::Duration,
+};
 use tiny_http::{Header, Method, Request, Response, Server};
 
 const LIMIT: u64 = 256 * 1024;
@@ -26,22 +35,39 @@ enum Action {
 }
 
 pub fn run(mut game: Game) -> Result<(), String> {
-    let server =
-        Server::http(("127.0.0.1", game.config.web_port)).map_err(|error| error.to_string())?;
+    let stopped = Arc::new(AtomicBool::new(false));
+    for signal in [SIGINT, SIGTERM, SIGHUP] {
+        signal_hook::flag::register(signal, Arc::clone(&stopped))
+            .map_err(|error| error.to_string())?;
+    }
+    let listener = TcpListener::bind(("127.0.0.1", game.config.web_port))
+        .or_else(|error| match error.kind() {
+            ErrorKind::AddrInUse if game.config.web_port != 0 => {
+                TcpListener::bind(("127.0.0.1", 0))
+            }
+            _ => Err(error),
+        })
+        .map_err(|error| error.to_string())?;
+    let server = Server::from_listener(listener, None).map_err(|error| error.to_string())?;
     let socket = server
         .server_addr()
         .to_ip()
         .ok_or("Missing listening address")?;
     println!("Chess listening at http://{socket}");
-    loop {
-        game.tick();
-        if let Some(request) = server
-            .recv_timeout(Duration::from_millis(40))
-            .map_err(|error| error.to_string())?
-        {
-            respond(&mut game, request, socket.port());
+    let result = loop {
+        if stopped.load(Ordering::Relaxed) {
+            break Ok(());
         }
-    }
+        game.tick();
+        match server.recv_timeout(Duration::from_millis(40)) {
+            Ok(Some(request)) => respond(&mut game, request, socket.port()),
+            Ok(None) => {}
+            Err(error) => break Err(error.to_string()),
+        }
+    };
+    drop(server);
+    game.stop_search();
+    result
 }
 
 fn respond(game: &mut Game, mut request: Request, port: u16) {
@@ -83,6 +109,10 @@ fn respond(game: &mut Game, mut request: Request, port: u16) {
             (&Method::Get, "/chess.js") => asset(
                 "text/javascript; charset=utf-8",
                 include_bytes!("../web/chess.js"),
+            ),
+            (&Method::Get, "/controls.js") => asset(
+                "text/javascript; charset=utf-8",
+                include_bytes!("../web/controls.js"),
             ),
             (&Method::Get, "/mark.svg") => {
                 asset("image/svg+xml", include_bytes!("../web/mark.svg"))

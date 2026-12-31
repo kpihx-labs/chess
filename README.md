@@ -9,7 +9,7 @@ cargo run --release --locked -- --vs human --time 5+3
 cargo run --release --locked -- web --elo 2200 --time 10+2
 ```
 
-Open [localhost:8765](http://127.0.0.1:8765) for the web session. The server listens on loopback and hosts one in-memory game, which the browser tabs for that server share. Export a PGN to keep the game. The terminal runs its own local session and uses larger pixel pieces when the viewport fits them. The application serves its own web assets and works offline.
+Open the URL printed by `chess web`. The server tries port 8765 and falls back to a free port. Use `--port 0` to request a free port immediately. The server listens on loopback and hosts one in-memory game, which the browser tabs for that server share. Export a PGN to keep the game. The terminal runs its own local session and uses larger pixel pieces when the viewport fits them. The application serves its own web assets and works offline.
 
 | Action | Terminal | Browser |
 |---|---|---|
@@ -43,6 +43,7 @@ JSON fields are optional and default to the values printed by `--print-config`. 
 | `initial_fen` | Optional starting position. For Chess960 use Shredder-FEN rook-file castling rights |
 | `rules` | Toggle `castling`, `en_passant`, `fifty_move`, `repetition`, `insufficient_material` and `auto_claim`. Set `promotions` to a nonempty subset of `qrbn` |
 | `theme` | Set `light`, `dark`, `last`, `selected`, `check` and `accent` with `#RRGGBB` colors |
+| `god_mode` | Untimed practice with local control of both sides and undo |
 | `ascii`, `premoves`, `web_port` | Terminal letter pieces, web premove switch, and loopback port |
 
 Standard defaults implement claimable threefold and 50-move draws, automatic fivefold and 75-move draws, and insufficient-material adjudication. With `auto_claim` enabled, the earlier thresholds also end play automatically. King safety and stalemate remain invariant. The insufficient-material check covers common material classes.
@@ -65,3 +66,8 @@ Visual references included [Lichess Analysis](https://lichess.org/analysis), [Ch
 ## License
 
 Chess is licensed under the Business Source License 1.1. Personal, noncommercial, teaching and academic production use is granted. The client converts to `AGPL-3.0-only` on 2030-11-05. Dependencies and the bundled Inter and JetBrains Mono fonts retain their licenses.
+
+The browser **Controls** dialog accepts a local JSON profile for keyboard
+shortcuts, gamepad buttons and signed axes, and touch direction buttons.
+Use `code:KeyW` for a physical key position or `w` for its character.
+The browser reports all attached keyboards as one input source.

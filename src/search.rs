@@ -201,7 +201,26 @@ impl SearchJob {
             .engine_path
             .as_ref()
             .expect("external engine configured");
-        let child = Command::new(path)
+        let mut command = Command::new(path);
+        #[cfg(target_os = "linux")]
+        {
+            use std::os::unix::process::CommandExt;
+            let parent = std::process::id();
+            // The child must exit even if the game receives SIGKILL during a search.
+            // SAFETY: this pre-exec hook uses only async-signal-safe Linux syscalls.
+            unsafe {
+                command.pre_exec(move || {
+                    if libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGKILL, 0, 0, 0) == -1 {
+                        return Err(std::io::Error::last_os_error());
+                    }
+                    if libc::getppid() as u32 != parent {
+                        return Err(std::io::Error::from_raw_os_error(libc::ESRCH));
+                    }
+                    Ok(())
+                });
+            }
+        }
+        let child = command
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())

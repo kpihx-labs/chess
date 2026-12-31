@@ -76,6 +76,7 @@ impl Default for Theme {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Config {
+    pub god_mode: bool,
     pub opponent: Opponent,
     pub side: Side,
     pub elo: u16,
@@ -96,6 +97,7 @@ pub struct Config {
 impl Default for Config {
     fn default() -> Self {
         Self {
+            god_mode: false,
             opponent: Opponent::Computer,
             side: Side::White,
             elo: 1600,

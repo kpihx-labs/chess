@@ -12,12 +12,13 @@
 }
 :root {
   color-scheme: dark;
-  --bg: #101012;
+  --bg: #040405;
+  --shell: linear-gradient(128deg, #030304, #060607 42%, #0a0a0c 75%, #0e0e11);
   --surface: #19191c;
   --raised: #222225;
   --border: #333136;
-  --text: #f4efe7;
-  --muted: #b3aaa1;
+  --text: #ffffff;
+  --muted: #dcdce4;
   --amber: var(--accent, #d4a15e);
   --on-accent: #211508;
   --line: #393438;
@@ -32,16 +33,17 @@
 }
 [data-theme="light"] {
   color-scheme: light;
-  --bg: #f4eee5;
-  --surface: #faf4eb;
-  --raised: #eee4d6;
-  --border: #d9caba;
-  --text: #29221e;
-  --muted: #605449;
-  --amber: #9a612c;
+  --bg: #d7e7f2;
+  --shell: linear-gradient(125deg, #f4f9fc, #e2eff7 40%, #cde1ee 74%, #bcd6e7);
+  --surface: #f1f8fc;
+  --raised: #e2eff7;
+  --border: #abc2d2;
+  --text: #050c12;
+  --muted: #355064;
+  --amber: var(--accent, #1d6f96);
   --on-accent: #fcf4e9;
-  --line: #d5c7b9;
-  --focus: #905923;
+  --line: #abc2d2;
+  --focus: #1d6f96;
   --error: #8a3525;
 }
 * {
@@ -54,7 +56,7 @@ body {
   margin: 0;
   min-width: 280px;
   color: var(--text);
-  background: var(--bg);
+  background: var(--shell) fixed;
 }
 button,
 select,
@@ -540,7 +542,7 @@ dialog::backdrop {
 }
 select,
 textarea {
-  background: var(--bg);
+  background: var(--shell) fixed;
   border: 1px solid var(--border);
   border-radius: 4px;
   padding: 8px;
@@ -639,4 +641,18 @@ textarea {
     transition: none !important;
     animation: none !important;
   }
+}
+
+.touch-controls {display: none; flex-wrap: wrap; gap: 6px; margin-block: 12px}
+.touch-controls button {min-width: 44px; min-height: 44px}
+@media (any-pointer: coarse) {.touch-controls {display: flex}}
+.controls-dialog {
+  color: var(--text); background: var(--surface);
+  width: min(42rem, calc(100% - 24px)); max-height: 90dvh; padding: 18px;
+  border: 1px solid var(--amber); border-radius: 8px;
+}
+.controls-dialog label {display: block; margin-block: 10px}
+.controls-dialog textarea {
+  display: block; width: 100%; max-height: 48dvh; margin-block: 6px;
+  color: inherit; background: inherit; font: 14px/1.5 ui-monospace, monospace;
 }

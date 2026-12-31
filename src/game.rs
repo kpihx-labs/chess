@@ -84,7 +84,7 @@ pub struct Game {
     outcome: Option<Outcome>,
     revision: u64,
     analysis: Option<Analysis>,
-    worker: Option<(bool, Receiver<WorkerResult>)>,
+    worker: Option<(bool, Receiver<WorkerResult>, std::thread::JoinHandle<()>)>,
     engine_error: Option<String>,
     premove: Option<MoveInput>,
 }
@@ -264,7 +264,11 @@ fn no_mating_material(board: &Board, color: Color) -> bool {
 }
 
 impl Game {
-    pub fn new(config: Config) -> Result<Self, String> {
+    pub fn new(mut config: Config) -> Result<Self, String> {
+        if config.god_mode {
+            config.opponent = Opponent::Human;
+            config.timed = false;
+        }
         config.validate()?;
         let variant = config.variant;
         let fen = config.initial_fen.clone().unwrap_or_else(|| match variant {
@@ -784,14 +788,20 @@ impl Game {
                 let _ = sender.send((revision, search.run()));
             });
         match worker {
-            Ok(_) => self.worker = Some((play, receiver)),
+            Ok(handle) => self.worker = Some((play, receiver, handle)),
             Err(error) => self.engine_error = Some(format!("Cannot start search worker: {error}")),
+        }
+    }
+
+    pub(crate) fn stop_search(&mut self) {
+        if let Some((_, _, handle)) = self.worker.take() {
+            let _ = handle.join();
         }
     }
 
     pub fn tick(&mut self) {
         self.tick_clock();
-        if let Some((play, receiver)) = &self.worker {
+        if let Some((play, receiver, _)) = &self.worker {
             let play = *play;
             match receiver.try_recv() {
                 Ok((revision, result)) => {

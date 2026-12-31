@@ -1,4 +1,4 @@
-"use strict";
+import { configureControls } from "./controls.js";
 
 const $ = (id) => document.getElementById(id);
 const svgNS = "http://www.w3.org/2000/svg";
@@ -569,19 +569,21 @@ function setFocusIndex(index) {
   squares[focusIndex].tabIndex = 0;
 }
 
-$("board").addEventListener("keydown", (event) => {
-  const delta = { ArrowUp: -8, ArrowDown: 8, ArrowLeft: -1, ArrowRight: 1 }[
-    event.key
-  ];
-  if (!delta) return;
-  event.preventDefault();
+function navigateBoard(action) {
+  const delta = { up: -8, down: 8, left: -1, right: 1 }[action];
+  if (!delta) return false;
   if (
     (delta === -1 && focusIndex % 8 === 0) ||
     (delta === 1 && focusIndex % 8 === 7)
   )
-    return;
+    return true;
   setFocusIndex(Math.max(0, Math.min(63, focusIndex + delta)));
   squares[focusIndex].focus();
+  return true;
+}
+$("board").addEventListener("keydown", event => {
+  const action = controlAction(event);
+  if (action && navigateBoard(action)) event.preventDefault();
 });
 $("board").addEventListener("click", (event) => {
   const square = event.target.closest(".square");
@@ -755,35 +757,34 @@ $("theme").onclick = () => {
   localStorage.setItem("chess-theme", light ? "light" : "dark");
   applyTheme();
 };
-document.addEventListener("keydown", (event) => {
-  if (
-    !state ||
-    $("exchange").open ||
-    $("promotion").open ||
-    event.ctrlKey ||
-    event.altKey ||
-    event.metaKey
-  )
-    return;
-  const actions = {
-    f: "flip",
-    u: "undo",
-    a: "analyze",
-    "[": "previous",
-    "]": "next",
-    Home: "first",
-    End: "live",
-  };
-  if (actions[event.key]) {
-    event.preventDefault();
-    $(actions[event.key]).click();
-  }
-  if (event.key === "Escape") {
+function dispatchControl(action) {
+  if (!state || document.querySelector("dialog[open]")) return;
+  if (navigateBoard(action)) return;
+  if (action === "activate") {
+    interact(focusIndex);
+  } else if (action === "cancel") {
     selected = null;
     intendedClaim = false;
     if (state.premove) change("premove", { movement: null });
     render();
+  } else {
+    $(action)?.click();
   }
+}
+const controlAction = configureControls({
+  launcher: $("input-settings"), touch: $("touch-controls"), dispatch: dispatchControl,
+  defaults: {
+    up: ["ArrowUp"], down: ["ArrowDown"], left: ["ArrowLeft"], right: ["ArrowRight"],
+    activate: [], cancel: ["Escape"], flip: ["f"], undo: ["u"], analyze: ["a"],
+    previous: ["["], next: ["]"], first: ["Home"], live: ["End"],
+  },
+});
+document.addEventListener("keydown", (event) => {
+  if (event.defaultPrevented || !state || document.querySelector("dialog[open]")) return;
+  const action = controlAction(event);
+  if (!action || ["up", "down", "left", "right"].includes(action)) return;
+  event.preventDefault();
+  dispatchControl(action);
 });
 applyTheme();
 

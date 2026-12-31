@@ -58,6 +58,49 @@ async function selectAndMove(page, from, to) {
   await square(page, to).click();
 }
 
+async function assertIdleBoard(page, clockRunning = false) {
+  let polls = 0;
+  const countPoll = (response) => {
+    if (response.ok() && new URL(response.url()).pathname === "/api/state")
+      polls++;
+  };
+  page.on("response", countPoll);
+  try {
+    const result = await page.evaluate(async () => {
+      const options = {
+        attributes: true,
+        childList: true,
+        characterData: true,
+        subtree: true,
+      };
+      let mutations = 0;
+      const observer = new MutationObserver((records) => {
+        mutations += records.length;
+      });
+      observer.observe(document.querySelector(".board-shell"), options);
+      observer.observe(document.querySelector("#history"), options);
+      const clock = document.querySelector(".clock.active");
+      const before = clock.textContent;
+      await new Promise((resolve) => setTimeout(resolve, 5000));
+      mutations += observer.takeRecords().length;
+      observer.disconnect();
+      return { mutations, before, after: clock.textContent };
+    });
+    assert.ok(
+      polls >= 5,
+      `Expected ongoing state polling, got ${polls} responses`,
+    );
+    assert.equal(result.mutations, 0, "Board and history must remain untouched");
+    if (clockRunning) assert.notEqual(result.before, result.after);
+    else assert.equal(result.before, result.after);
+    console.log(
+      `5 s idle: ${result.mutations} board/history DOM mutations, ${polls} polls, clock ${result.before} → ${result.after}.`,
+    );
+  } finally {
+    page.off("response", countPoll);
+  }
+}
+
 async function importText(page, format, text) {
   await page.locator("#notation").click();
   await page.locator("#format").selectOption(format);
@@ -79,6 +122,7 @@ async function run() {
       reducedMotion: "reduce",
     });
     await start(page, local.url, errors);
+    await assertIdleBoard(page);
 
     await square(page, "e2").click();
     assert.match(await square(page, "e4").getAttribute("class"), /target/);
@@ -118,6 +162,7 @@ async function run() {
         document.querySelector("#overlay path") &&
         /Vendetta/.test(document.querySelector("#telemetry").textContent),
     );
+    await assertIdleBoard(page, true);
     await page.screenshot({
       path: `${proofs}/chromium-desktop.png`,
       fullPage: true,

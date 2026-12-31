@@ -17,7 +17,7 @@ use vendetta_chess_engine::{
     utils::types::{Move as NativeMove, SCORE_MATE},
 };
 
-#[derive(Clone, Serialize)]
+#[derive(Clone, PartialEq, Eq, Serialize)]
 pub struct Analysis {
     pub best: Option<MoveInput>,
     pub score: i32,

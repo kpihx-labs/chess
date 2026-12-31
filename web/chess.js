@@ -105,6 +105,7 @@ let drag = null,
   epoch = 0,
   loaded = false;
 let paintedFen, paintedFlip, renderedHistory;
+let renderedBoard, renderedView;
 let sheetQuote = 0;
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -309,7 +310,7 @@ function renderBoard() {
     );
     button.classList.toggle(
       "drag-source",
-      drag?.active && drag.from === square,
+      !!drag?.active && drag.from === square,
     );
     if (button.dataset.piece !== (piece || "")) {
       button.dataset.piece = piece || "";
@@ -333,7 +334,6 @@ function renderBoard() {
 }
 function player(node, white) {
   const engine = state.human_white !== null && state.human_white !== white;
-  const slot = white ? 0 : 1;
   if (node.dataset.signature !== `${white}/${engine}`) {
     node.dataset.signature = `${white}/${engine}`;
     const mark = document.createElement("span");
@@ -350,15 +350,34 @@ function player(node, white) {
     name.append(white ? "White" : "Black", role);
     const time = document.createElement("span");
     time.className = "clock";
+    const regular = document.createElement("span");
+    const low = document.createElement("span");
+    low.className = "clock-low";
+    time.append(regular, low);
     node.replaceChildren(mark, name, time);
   }
   const time = node.lastElementChild;
-  time.textContent = state.timed ? clock(state.clocks[slot]) : "∞";
   time.classList.toggle(
     "active",
     state.white === white && !state.status && review === null,
   );
-  time.classList.toggle("low", state.timed && state.clocks[slot] < 10000);
+}
+function updateClocks() {
+  for (const [id, slot] of [
+    ["top-player", flipped ? 0 : 1],
+    ["bottom-player", flipped ? 1 : 0],
+  ]) {
+    const time = $(id).lastElementChild;
+    const ms = state.clocks[slot];
+    const text = state.timed ? clock(ms) : "∞";
+    if (time.textContent === text) continue;
+    const [regular, low] = time.children;
+    const urgent = state.timed && ms <= 10000;
+    const active = urgent ? low : regular;
+    const inactive = urgent ? regular : low;
+    if (inactive.textContent) inactive.textContent = "";
+    active.textContent = text;
+  }
 }
 function renderHistory() {
   const signature = JSON.stringify([state.history, state.ply]);
@@ -410,10 +429,32 @@ function renderHistory() {
 }
 function render() {
   if (!state || !config) return;
-  renderBoard();
+  const board = JSON.stringify([
+    state.revision,
+    state.ply,
+    selected,
+    intendedClaim,
+    flipped,
+    state.analysis,
+    state.premove,
+  ]);
+  const view = JSON.stringify([board, review, state.thinking, state.error]);
+  if (view === renderedView) {
+    updateClocks();
+    return;
+  }
+  renderedView = view;
+  const analysis = state.analysis;
+  const matching = analysis?.ply === state.ply;
+  if (board !== renderedBoard) {
+    renderBoard();
+    renderHistory();
+    drawArrow(matching ? analysis.best : null);
+    renderedBoard = board;
+  }
   player($("top-player"), flipped);
   player($("bottom-player"), !flipped);
-  renderHistory();
+  updateClocks();
   $("subtitle").textContent =
     (state.human_white === null ? "Local game" : "Play the engine") +
     " · " +
@@ -432,8 +473,6 @@ function render() {
               " to move" +
               (state.check !== null ? " · Check" : "");
   if ($("status").textContent !== status) $("status").textContent = status;
-  const analysis = state.analysis;
-  const matching = analysis?.ply === state.ply;
   const latest =
     matching || (review === null && analysis?.ply + 1 === state.ply);
   const cp = latest ? analysis.score : 0;
@@ -453,7 +492,6 @@ function render() {
     "aria-valuenow",
     Math.max(-8, Math.min(8, cp / 100)),
   );
-  drawArrow(matching ? analysis.best : null);
   $("analyze").disabled =
     state.thinking || (!humanTurn() && !state.status && review === null);
   $("analyze").textContent = state.thinking ? "Searching…" : "Analyze";
@@ -524,6 +562,13 @@ function interact(to, from = selected) {
   render();
 }
 
+function setFocusIndex(index) {
+  if (index === focusIndex) return;
+  squares[focusIndex].tabIndex = -1;
+  focusIndex = index;
+  squares[focusIndex].tabIndex = 0;
+}
+
 $("board").addEventListener("keydown", (event) => {
   const delta = { ArrowUp: -8, ArrowDown: 8, ArrowLeft: -1, ArrowRight: 1 }[
     event.key
@@ -535,16 +580,13 @@ $("board").addEventListener("keydown", (event) => {
     (delta === 1 && focusIndex % 8 === 7)
   )
     return;
-  focusIndex = Math.max(0, Math.min(63, focusIndex + delta));
-  squares.forEach((button, index) => {
-    button.tabIndex = index === focusIndex ? 0 : -1;
-  });
+  setFocusIndex(Math.max(0, Math.min(63, focusIndex + delta)));
   squares[focusIndex].focus();
 });
 $("board").addEventListener("click", (event) => {
   const square = event.target.closest(".square");
   if (square && !ignoreClick) {
-    focusIndex = squares.indexOf(square);
+    setFocusIndex(squares.indexOf(square));
     interact(Number(square.dataset.index));
   }
 });
@@ -586,6 +628,7 @@ window.addEventListener("pointermove", (event) => {
       return;
     }
     drag.active = true;
+    squares[visualIndex(drag.from)].classList.add("drag-source");
     selected = drag.from;
     drag.ghost = pieceSvg(piece);
     drag.ghost.classList.add("drag-piece");
@@ -605,6 +648,7 @@ function endDrag(event) {
   drag = null;
   if (!active) return;
   ghost.remove();
+  squares[visualIndex(from)].classList.remove("drag-source");
   ignoreClick = true;
   setTimeout(() => {
     ignoreClick = false;
@@ -614,7 +658,6 @@ function endDrag(event) {
     document.elementFromPoint(event.clientX, event.clientY)?.closest(".square");
   if (target && Number(target.dataset.index) !== from)
     interact(Number(target.dataset.index), from);
-  render();
 }
 window.addEventListener("pointerup", endDrag);
 window.addEventListener("pointercancel", endDrag);

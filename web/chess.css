@@ -237,7 +237,7 @@ h1 {
   background: var(--raised);
   border-color: var(--amber);
 }
-.clock.low {
+.clock-low {
   color: var(--error);
 }
 .board-row {

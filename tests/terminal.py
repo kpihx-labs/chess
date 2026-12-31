@@ -18,6 +18,13 @@ PROOFS = Path("work/proofs")
 FONT_ROOT = Path("/usr/share/fonts/truetype")
 MONO = FONT_ROOT / "dejavu/DejaVuSansMono.ttf"
 SYMBOLS = FONT_ROOT / "noto/NotoSansSymbols2-Regular.ttf"
+BEGIN_FRAME = b"\x1b[?2026h"
+END_FRAME = b"\x1b[?2026l"
+
+
+def assert_synchronized(stream):
+    _, *frames = stream.split(BEGIN_FRAME)
+    assert frames and all(frame.count(END_FRAME) == 1 for frame in frames), stream
 
 
 class Terminal:
@@ -113,13 +120,19 @@ def main():
         stream = terminal.read()
         assert b"\x1b[?1049h" in stream and b"\x1b[?1006h" in stream
         assert b"48;2;" in stream, "Expected truecolor board cells"
+        assert_synchronized(stream)
         terminal.expect("White to move")
+        assert terminal.read(0.35) == b"", "Idle terminal must emit no output"
         delta = terminal.send(b" ")
         assert b"\x1b[2J" not in delta and len(delta) < len(stream) // 2
+        assert_synchronized(delta)
         terminal.expect("•")
         terminal.send(b"kk ")
         terminal.expect("Black to move")
         terminal.expect("e4")
+        clock_delta = terminal.read(1.15)
+        assert_synchronized(clock_delta)
+        assert b"\x1b[2J" not in clock_delta and len(clock_delta) < len(delta)
         # d7 and d5 at the wide board's SGR mouse coordinates.
         terminal.send(b"\x1b[<0;38;7M\x1b[<0;38;13M")
         terminal.expect("d5")
@@ -134,7 +147,7 @@ def main():
         terminal.send(b"u")
         terminal.expect("Black to move")
         terminal.resize(43, 21)
-        terminal.read()
+        assert_synchronized(terminal.read())
         terminal.expect("White")
         terminal.expect("Q Quit")
         terminal.capture("terminal-compact")
@@ -161,7 +174,7 @@ def main():
         terminal.finish()
     finally:
         terminal.close()
-    print("PTY: keyboard, SGR mouse, differential updates, analysis, history, undo, resize, truecolor, monochrome, underpromotion, and restoration passed.")
+    print("PTY: idle silence, synchronized differential clock and input updates, keyboard, SGR mouse, analysis, history, undo, resize, truecolor, monochrome, underpromotion, and restoration passed.")
 
 
 if __name__ == "__main__":

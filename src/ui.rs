@@ -3,12 +3,16 @@ use crate::{
     game::{Game, MoveInput, Snapshot, format_clock},
 };
 use crossterm::{
+    ExecutableCommand, QueueableCommand,
     event::{
         self, DisableMouseCapture, EnableMouseCapture, Event, KeyCode, KeyEventKind, KeyModifiers,
         MouseButton, MouseEventKind,
     },
     execute,
-    terminal::{self, EnterAlternateScreen, LeaveAlternateScreen},
+    terminal::{
+        self, BeginSynchronizedUpdate, EndSynchronizedUpdate, EnterAlternateScreen,
+        LeaveAlternateScreen,
+    },
 };
 use ratatui::{
     Frame, Terminal,
@@ -101,20 +105,53 @@ impl App {
     pub fn run(mut self) -> io::Result<()> {
         let _guard = TerminalGuard::enter()?;
         let mut terminal = Terminal::new(CrosstermBackend::new(stdout()))?;
+        let mut previous: Option<(_, Snapshot)> = None;
+        let mut dirty = true;
         loop {
             self.game.tick();
             let state = self.game.snapshot(self.review);
-            terminal.draw(|frame| {
-                self.draw(frame, &state);
-                if self.monochrome {
-                    for cell in &mut frame.buffer_mut().content {
-                        cell.set_fg(Color::Reset).set_bg(Color::Reset);
-                    }
-                }
-            })?;
-            if event::poll(Duration::from_millis(80))? && !self.handle(event::read()?, &state) {
-                break;
+            let size = terminal.size()?;
+            if let Some((old_size, old)) = &previous {
+                dirty |= size != *old_size
+                    || state.revision != old.revision
+                    || state.analysis != old.analysis
+                    || state.thinking != old.thinking
+                    || state.error != old.error
+                    || (state.timed
+                        && state.clocks.map(|ms| ms.div_ceil(1000))
+                            != old.clocks.map(|ms| ms.div_ceil(1000)));
             }
+            if dirty {
+                terminal.backend_mut().queue(BeginSynchronizedUpdate)?;
+                let result = terminal
+                    .draw(|frame| {
+                        self.draw(frame, &state);
+                        if self.monochrome {
+                            for cell in &mut frame.buffer_mut().content {
+                                cell.set_fg(Color::Reset).set_bg(Color::Reset);
+                            }
+                        }
+                    })
+                    .map(|_| ());
+                terminal.backend_mut().execute(EndSynchronizedUpdate)?;
+                result?;
+                dirty = false;
+            }
+            if event::poll(Duration::from_millis(80))? {
+                let input = event::read()?;
+                dirty = match input {
+                    Event::Key(key) => key.kind != KeyEventKind::Release,
+                    Event::Mouse(mouse) => {
+                        matches!(mouse.kind, MouseEventKind::Down(MouseButton::Left))
+                    }
+                    Event::Resize(..) => true,
+                    _ => false,
+                };
+                if dirty && !self.handle(input, &state) {
+                    break;
+                }
+            }
+            previous = Some((size, state));
         }
         Ok(())
     }

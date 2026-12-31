@@ -7,7 +7,7 @@ help:
 	@printf '%s\n' \
 	  'make check       Format, lint, test, release-build, and smoke-test' \
 	  'make install     Install the native chess binary through Cargo' \
-	  'make push        Push main to GitHub and GitLab' \
+	  'make push        Push main to GitLab and GitHub' \
 	  'make release     Check, push, tag, and push the current tag'
 
 check:
@@ -22,8 +22,8 @@ install: check
 	cargo install --path . --force --locked
 
 push:
-	git push github main
 	git push gitlab main
+	git push github main
 
 tag:
 	git rev-parse --verify "refs/tags/$(TAG)" >/dev/null 2>&1 || git tag -a "$(TAG)" -m "Release $(TAG)"

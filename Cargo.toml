@@ -2,17 +2,22 @@
 name = "chess"
 version = "1.0.0"
 edition = "2024"
-description = "A high-quality terminal chess client with a native Rust engine"
+description = "Local chess for the terminal and browser with a native Rust engine"
 license = "BUSL-1.1"
 repository = "https://github.com/kpihx-labs/chess"
 keywords = ["chess", "game", "terminal", "engine"]
 categories = ["command-line-utilities", "games"]
 
 [dependencies]
-chrono = "0.4"
+cozy-chess = "0.3.4"
 crossterm = "0.29"
-dirs = "6"
 rand = "0.8"
+ratatui = { version = "0.30.2", default-features = false, features = ["crossterm_0_29"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+tiny_http = "0.12"
 vendetta-chess-engine = "1.1.2"
+
+# Vendetta constructs sliding-piece tables at runtime.
+[profile.dev.package.vendetta-chess-engine]
+opt-level = 3

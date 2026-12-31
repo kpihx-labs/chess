@@ -1,0 +1,21 @@
+  CHESS    5+3  /  Local game
+  White 05:03  Black 05:00
+
+    8   ♜   ♞   ♝   ♛   ♚   ♝   ♞   ♜
+
+    7   ♟   ♟   ♟   ♟   ♟   ♟   ♟   ♟
+
+    6
+
+    5              ›
+
+    4                   ♙
+
+    3
+
+    2   ♙   ♙   ♙   ♙       ♙   ♙   ♙
+
+    1   ♖   ♘   ♗   ♕   ♔   ♗   ♘   ♖
+        a   b   c   d   e   f   g   h
+ Black to move
+ Space · ? Help · Q Quit

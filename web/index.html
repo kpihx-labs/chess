@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark light" />
+    <title>Chess</title>
+    <link rel="icon" href="/mark.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/chess.css" />
+    <script defer src="/chess.js"></script>
+  </head>
+  <body>
+    <header class="masthead">
+      <div class="masthead-inner">
+        <a class="brand" href="/"
+          ><img src="/mark.svg" width="30" height="30" alt="" /> Chess</a
+        >
+        <div class="header-actions">
+          <button id="notation" type="button" class="quiet">
+            Import / export
+          </button>
+          <button
+            id="theme"
+            type="button"
+            class="icon"
+            aria-label="Toggle light theme"
+            title="Toggle light theme"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="12" r="4" />
+              <path
+                d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M19 5l-2 2M7 17l-2 2"
+              />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+    <main>
+      <div class="page-heading">
+        <div>
+          <h1>Play chess</h1>
+          <p id="subtitle"></p>
+        </div>
+        <button id="new" type="button" class="primary">New game</button>
+      </div>
+      <div class="workspace">
+        <section class="table" aria-label="Chessboard and clocks">
+          <div class="player" id="top-player"></div>
+          <div class="board-row">
+            <div
+              class="evaluation"
+              role="meter"
+              aria-label="Position evaluation"
+              aria-valuemin="-8"
+              aria-valuemax="8"
+              aria-valuenow="0"
+            >
+              <div id="eval-fill"></div>
+            </div>
+            <div class="board-shell">
+              <svg
+                id="board-art"
+                viewBox="0 0 800 800"
+                aria-hidden="true"
+              ></svg>
+              <div
+                id="board"
+                aria-label="Chess squares. Use arrow keys to navigate."
+              ></div>
+              <svg id="overlay" viewBox="0 0 800 800" aria-hidden="true"></svg>
+            </div>
+          </div>
+          <div class="player" id="bottom-player"></div>
+        </section>
+        <aside class="ledger" aria-label="Game information">
+          <div class="ledger-top">
+            <div class="position-status" role="status">
+              <i></i><span id="status">Connecting…</span>
+            </div>
+            <button
+              id="flip"
+              type="button"
+              class="icon"
+              aria-label="Flip board"
+              title="Flip board (F)"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+                aria-hidden="true"
+              >
+                <path d="M8 3v17m-4-4 4 4 4-4M16 21V4m-4 4 4-4 4 4" />
+              </svg>
+            </button>
+          </div>
+          <section class="analysis-card" aria-label="Analysis">
+            <div>
+              <span class="caption">Evaluation</span
+              ><strong id="score">–</strong>
+            </div>
+            <button id="analyze" type="button" class="quiet">Analyze</button>
+            <p id="telemetry" class="telemetry" hidden></p>
+          </section>
+          <section class="move-section" aria-label="Move history">
+            <div class="move-head">
+              <h2>Moves</h2>
+              <span id="move-count"></span>
+            </div>
+            <div id="history" class="move-list"></div>
+          </section>
+          <div class="review">
+            <button
+              type="button"
+              id="first"
+              class="icon"
+              aria-label="First position"
+              title="First position (Home)"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+              >
+                <path d="M6 5v14m11-14-7 7 7 7" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              id="previous"
+              class="icon"
+              aria-label="Previous position"
+              title="Previous position ([)"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+              >
+                <path d="m15 5-7 7 7 7" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              id="next"
+              class="icon"
+              aria-label="Next position"
+              title="Next position (])"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+              >
+                <path d="m9 5 7 7-7 7" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              id="live"
+              class="icon"
+              aria-label="Live position"
+              title="Live position (End)"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+              >
+                <path d="M18 5v14M7 5l7 7-7 7" />
+              </svg>
+            </button>
+          </div>
+          <div class="ledger-actions">
+            <button id="undo" type="button" class="quiet">Undo</button>
+            <button id="claim" type="button" class="quiet" hidden>
+              Claim draw
+            </button>
+            <button id="clear-premove" type="button" class="quiet" hidden>
+              Cancel premove
+            </button>
+          </div>
+        </aside>
+      </div>
+      <p id="message" role="alert" hidden></p>
+    </main>
+    <dialog id="exchange">
+      <form method="dialog" class="dialog-head">
+        <h2>Import / export</h2>
+        <button class="icon" aria-label="Close">×</button>
+      </form>
+      <div class="exchange-form">
+        <label for="format">Notation</label>
+        <select id="format">
+          <option>FEN</option>
+          <option>PGN</option>
+        </select>
+        <textarea
+          id="notation-text"
+          rows="8"
+          aria-label="Notation text"
+          spellcheck="false"
+        ></textarea>
+        <p class="inline-error" id="exchange-error" role="alert" hidden></p>
+        <div class="dialog-actions">
+          <button id="copy" type="button" class="quiet">Copy</button>
+          <button id="download" type="button" class="quiet">Download</button>
+          <button id="import" type="button" class="primary">Import</button>
+        </div>
+      </div>
+    </dialog>
+    <dialog id="promotion">
+      <form method="dialog" class="dialog-head">
+        <h2>Promote pawn</h2>
+        <button class="icon" aria-label="Cancel promotion">×</button>
+      </form>
+      <div id="promotion-choices"></div>
+    </dialog>
+  </body>
+</html>

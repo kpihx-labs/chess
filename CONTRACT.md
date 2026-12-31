@@ -1,32 +1,22 @@
-# Runtime Contract
+# Runtime contract
 
-> **Status: Prototype (not installed on this PC).** This contract documents the v1.0.0 prototype behavior and is **subject to redesign** before any reinstall or next release. Required redesign: eliminate terminal flickering (`scintillement`) with double-buffering / differential rendering; replace piece and board rendering with high-craft Unicode/ASCII/pixel art; keep inline help & controls always accessible around the board; revisit the AI engine architecture and play feel. See [TODO.md](TODO.md).
+## Game session
 
-## Rules
+- The terminal and web share the same in-process `Game` API. A mutation uses a legal move from the current position. The web rejects mutations submitted against a stale position revision.
+- Standard and Chess960 use cozy-chess for legality. Castling, en passant and promotion availability respect the session rules. Both interfaces expose underpromotions.
+- Standard defaults end play on checkmate, stalemate, detected insufficient material, fivefold repetition or 75 moves. Threefold and 50 moves can be claimed before playing the selected qualifying move or after reaching the qualifying position. Checkmate takes precedence.
+- The clock starts on the first accepted move, or when the engine starts the opening turn. The active side alone loses time. An accepted move receives its increment. Flag fall freezes the clocks and can draw if the opponent lacks mating material.
+- Undo rolls back one local ply or returns engine play to the human's previous decision, and restores the clock balances at the start of that turn.
+- PGN and FEN imports commit only after validation. The PGN exchange covers one mainline and its tag pairs. Web games live in memory and browser tabs share the current session on a server.
 
-- Every accepted move comes from Vendetta's legal move generator.
-- Checkmate, stalemate, repetition, fifty-move, and insufficient-material results come from the engine game state.
-- Promotions choose queen when multiple legal promotions share the selected destination.
-- A timeout freezes the position and identifies the side that lost on time.
+## Search
 
-## Engine
+- Only one search runs per game at a time. It runs outside the frontend event loop and stale results from an old position are discarded.
+- Engine telemetry reports the search source, score from White's perspective, depth, time and nodes. Analysis can target a historical position. Engine moves are validated against the shared game rules before application.
+- Standard native search uses Vendetta. Optional UCI uses a local executable chosen at startup, with bounded startup and response waits. Variant search uses the same legal-move rules as the session.
 
-- Target Elo is validated within 600–2600.
-- Search uses Vendetta's Elo-to-skill mapping and a clock-derived bounded move time.
-- Lower levels deliberately select lower-ranked MultiPV lines; higher levels select the principal line.
-- UI telemetry reports the actual returned score, depth, nodes, and elapsed search time.
+## Interfaces
 
-## Interface
-
-- The complete board always remains visible; cells expand with terminal geometry.
-- Wide terminals add clocks, history, and engine telemetry without shrinking the board.
-- Local play undoes one ply; engine play undoes a complete human-engine turn.
-- Undo restores board state and both clocks.
-- Terminal state and mouse capture are restored on normal exit.
-
-## Prototype caveats (to be resolved in redesign)
-
-- Full-frame redraws cause visible terminal flickering (`scintillement`); the interface contract must move to buffered/differential rendering.
-- Piece and board visuals are not of acceptable craft and must be redesigned.
-- Controls are not persistently documented on screen; inline help around the board is required.
-- Engine search coupling and play feel require architectural review.
+- The terminal's differential buffer preserves unchanged cells. At 22 × 16 cells or more it shows the whole board, coordinates, clock balances, status and a shortcut legend.
+- The terminal supports keyboard and mouse input, viewport resize, and restoration of the previous terminal screen and input mode on quit.
+- The responsive web view serves its assets on loopback. It supports pointer and keyboard moves, one validated premove, ply review, analysis, theme and notation exchange.

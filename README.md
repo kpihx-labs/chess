@@ -1,74 +1,67 @@
-# chess
+# Chess
 
-> **Status: Prototype — not installed on this PC.**
-> The v1.0.0 build is retained here only as a research prototype; `~/.cargo/bin/chess` was uninstalled (trash-safe) and no config/data directories exist. The terminal UI and AI integration require a redesign before any reinstall or next release. See [TODO.md](TODO.md) for the required work: fix terminal flickering (`scintillement`) via double-buffering / differential rendering, replace the disastrous piece and board rendering with high-craft Unicode/ASCII/pixel art, add always-accessible inline help & controls around the board, and revisit the AI engine architecture and play feel.
+Play a local game or face an engine in your terminal or browser. Both interfaces use the same Rust game session for move legality, notation, clocks, results and engine work.
 
-`chess` is a responsive terminal chess client with complete rules, local 1v1, real clocks, and a strong native Rust engine. It aims for the clarity of a modern online chess board without accounts, browsers, services, or configuration overhead.
+## Run
 
-## Engine
-
-The client uses Vendetta Chess Engine 1.1.2, a Rust bitboard engine with legal move generation, iterative deepening, alpha-beta/PVS search, quiescence, transposition tables, move ordering, tapered evaluation, draw detection, and native strength limiting.
-
-Requested Elo spans 600–2600. Lower tiers combine Vendetta's internal Elo-to-skill mapping with MultiPV deliberate suboptimal selection; higher tiers play the principal move. The number is a target strength profile, not a certified tournament rating for this client build.
-
-## Features (prototype capabilities, subject to redesign)
-
-- Human vs engine and local human vs human.
-- White, black, or random side selection.
-- Configurable real chess clocks such as `10+0`, `5+3`, or `15+10`.
-- Complete legal rules: castling, en passant, promotions, checks, mates, stalemate, repetition, fifty-move rule, and insufficient material.
-- Responsive Unicode board, legal destination highlighting, last-move highlighting, board flip, and mouse selection.
-- Live engine evaluation, depth, nodes, and search time in wide terminals.
-- Move history, full-turn undo against the engine, and single-ply undo in local play.
-- Frozen result board for checkmate, draws, and timeouts.
-
-## Install (deferred — prototype only)
-
-```bash
-make install
+```sh
+cargo run --release --locked -- --vs human --time 5+3
+cargo run --release --locked -- web --elo 2200 --time 10+2
 ```
 
-**Not performed on this PC:** this project is at prototype stage and the binary is intentionally uninstalled. Run `make install` only after the redesign in [TODO.md](TODO.md) is complete.
+Open [localhost:8765](http://127.0.0.1:8765) for the web session. The server listens on loopback and hosts one in-memory game, which the browser tabs for that server share. Export a PGN to keep the game. The terminal runs its own local session and uses larger pixel pieces when the viewport fits them. The application serves its own web assets and works offline.
 
-## Play (for local prototype development only)
+| Action | Terminal | Browser |
+|---|---|---|
+| Move | Arrows or `hjkl`, then Space or Enter. Left click selects or moves | Click, drag, or use arrow keys and Enter on the board |
+| Promotion | Choose a displayed piece letter. Enter selects the default | Choose a piece in the promotion dialog |
+| Flip / undo / new | `F` / `U` / `N` | Board controls, `F` / `U` |
+| Review | `[` / `]`, Home / End | Click SAN or use review controls, `[` / `]`, Home / End |
+| Analyze / claim draw | `A` / `D` | Analyze / Claim draw |
+| Help / quit | `?` / `Q` or Ctrl+C | Close the browser tab and stop the server with Ctrl+C |
 
-```bash
-cargo run --locked -- --elo 2200 --side black --time 15+10
-cargo run --locked -- --side random --elo 900 --time 5+3
-cargo run --locked -- --vs human --time 10+0
+To claim a draw by an announced move, activate Claim draw and select one of the highlighted moves. The claim ends the game at the current position. In the browser, select a piece and destination during the engine turn to queue one premove. Escape cancels it. The game rechecks the move after the engine reply.
+
+The web notation dialog imports and exports six-field FEN and single-game PGN. PGN import uses the mainline and preserves tag pairs. Setup positions and Chess960 castling rights are exported with the game. In Chess960, target the rook to castle. New game restores the startup configuration, including a startup FEN if one was supplied.
+
+## Configuration
+
+```sh
+cargo run --release --locked -- --print-config > chess.json
+cargo run --release --locked -- web --config chess.json
+cargo run --release --locked -- --uci /usr/games/stockfish --elo 2000
 ```
 
-| Action | Keyboard / mouse |
+JSON fields are optional and default to the values printed by `--print-config`. Explicit CLI flags override the file. `--time off` disables the clock. In live play, the clock begins with the first move or when the engine opens, then applies the configured Fischer increment after each accepted move.
+
+| JSON keys | Values |
 |---|---|
-| Move cursor | Arrows or `hjkl` |
-| Select / move | `Space`, `Enter`, or left click |
-| Cancel selection | `Esc` |
-| Flip board | `F` |
-| Undo | `U` |
-| Full move history | `M` |
-| New game | `N` or `R` |
-| Help / quit | `?` / `Q` |
+| `opponent`, `side` | `human` or `computer`, and `white`, `black` or `random` |
+| `elo`, `search_ms`, `engine_path` | Target profile 600–2600, search budget 30–5000 ms, optional UCI executable path |
+| `timed`, `minutes`, `increment` | Enable clock, minutes per side, Fischer increment in seconds |
+| `variant` | `{"kind":"standard"}` or `{"kind":"chess960","index":518}` with an index from 0 to 959 |
+| `initial_fen` | Optional starting position. For Chess960 use Shredder-FEN rook-file castling rights |
+| `rules` | Toggle `castling`, `en_passant`, `fifty_move`, `repetition`, `insufficient_material` and `auto_claim`. Set `promotions` to a nonempty subset of `qrbn` |
+| `theme` | Set `light`, `dark`, `last`, `selected`, `check` and `accent` with `#RRGGBB` colors |
+| `ascii`, `premoves`, `web_port` | Terminal letter pieces, web premove switch, and loopback port |
 
-Promotions default to queen, the strongest and overwhelmingly standard choice. All four promotion types remain supported by the rules engine and can be exposed in a later explicit promotion picker without changing the game core.
+Standard defaults implement claimable threefold and 50-move draws, automatic fivefold and 75-move draws, and insufficient-material adjudication. With `auto_claim` enabled, the earlier thresholds also end play automatically. King safety and stalemate remain invariant. The insufficient-material check covers common material classes.
 
-## References
+Vendetta supplies the native standard-chess search. Lower profiles use a smaller search depth and may choose a lower-ranked line. Elo is a target profile pending empirical calibration. Stockfish is optional and handled through UCI. Chess960 can use an engine that advertises `UCI_Chess960`, or the built-in variant search. Custom en-passant or promotion rules use the built-in variant search to honor those settings throughout the search tree.
 
-Ignored read-only research clones live under `refs/`:
+## Verification
 
-- `Rust-Vendetta-Chess-Engine`: engine dependency and strength-limiting reference.
-- `chess-tui`: terminal interaction and board UX precedent.
-- `cozy-chess`: fast Rust legal-move architecture reference.
+`make check` runs formatting, strict Clippy, Rust tests, a locked release build and CLI smoke tests. The browser proof uses Node, Playwright and Chromium. The terminal proof uses a POSIX PTY, Python, pyte and Pillow. For the PNG captures, the proof script uses DejaVu Sans Mono and Noto Sans Symbols 2.
 
-The client code is original. Vendetta remains an MIT-licensed dependency with its own copyright and license.
-
-## Quality
-
-```bash
-make check
+```sh
+node tests/browser.cjs
+python3 tests/terminal.py
 ```
 
-The gate runs formatting, strict Clippy, all tests including a real engine response, a locked release build, and CLI smoke tests.
+The tests use `target/release/chess` by default. Override with `CHESS_BIN`, and use `PLAYWRIGHT_MODULE` or `CHROMIUM_PATH` to select an existing local installation. Set `CHESS_UCI` to an engine executable to include the external UCI check. Captures are in [work/proofs](work/proofs).
+
+Visual references included [Lichess Analysis](https://lichess.org/analysis), [Chess.com Analysis](https://www.chess.com/analysis), [chess-tui](https://github.com/thomas-mauran/chess-tui) and the [Ratatui showcase](https://ratatui.rs/showcase/apps/). Standard draw thresholds follow the [FIDE Laws of Chess](https://handbook.fide.com/chapter/E012023).
 
 ## License
 
-Business Source License 1.1 for this client. Personal, noncommercial, teaching, and academic production use is granted; it converts to `AGPL-3.0-only` on 2030-11-05. Dependencies retain their own licenses.
+Chess is licensed under the Business Source License 1.1. Personal, noncommercial, teaching and academic production use is granted. The client converts to `AGPL-3.0-only` on 2030-11-05. Dependencies and the bundled Inter and JetBrains Mono fonts retain their licenses.
